@@ -25,8 +25,7 @@ impl Handshake {
     fn serialize(&self) -> Vec<u8> {
         // we need another 8 empty reserved bytes
         let p_str_len = self.p_str.len();
-        let mut buf =
-            Vec::with_capacity(p_str_len + self.info_hash.len() + self.peer_id.len() + 8 + 1);
+        let mut buf = Vec::with_capacity(p_str_len + self.info_hash.len() + self.peer_id.len() + 8 + 1);
 
         buf.push(p_str_len as u8);
         buf.extend_from_slice(self.p_str.as_bytes());

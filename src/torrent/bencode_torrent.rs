@@ -1,18 +1,26 @@
-use std::fs::File;
 use crate::torrent::TorrentFile;
-use anyhow::{Context, bail, Result};
+use crate::torrent::torrent::TorrentData;
+use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 use sha1::{Digest, Sha1};
+use std::fs::File;
 use std::io::Read;
+use bytes::Bytes;
 
 #[derive(Serialize, Deserialize, Debug)]
 pub struct BencodeInfo {
-    #[serde(with = "serde_bytes")]
-    pub pieces: Vec<u8>,
+    pub pieces: Bytes,
     #[serde(rename = "piece length")]
     pub piece_length: usize,
-    pub length: usize,
+    pub length: Option<usize>,
     pub name: String,
+    pub files: Option<Vec<TorrentFileField>>,
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+pub struct TorrentFileField {
+    pub length: usize,
+    pub path: Vec<Bytes>,
 }
 
 impl BencodeInfo {
@@ -29,7 +37,7 @@ impl BencodeInfo {
         const HASH_LEN: usize = 20;
         let buf = &self.pieces;
 
-        if buf.len() != HASH_LEN {
+        if !buf.len().is_multiple_of(HASH_LEN) {
             bail!("Received malformed pieces");
         }
 
@@ -55,16 +63,25 @@ pub struct BencodeTorrent {
 }
 
 impl BencodeTorrent {
-    fn into_torrent_file(self) -> Result<TorrentFile> {
+    pub fn into_torrent_file(self) -> Result<TorrentFile> {
         let info_hash = self.info.hash()?;
+        println!("INFO HASH: {info_hash:?}");
         let pieces_hash = self.info.split_pieces_hash()?;
+
+        let data = if let Some(length) = self.info.length {
+            TorrentData::SingleFile { length }
+        } else if let Some(files) = self.info.files {
+            TorrentData::MultipleFiles(files)
+        } else {
+            bail!("idk what type of torrent this is :D");
+        };
 
         Ok(TorrentFile {
             announce: self.announce,
             info_hash,
             pieces_hash,
             pieces_length: self.info.piece_length,
-            length: self.info.length,
+            data,
             name: self.info.name,
         })
     }

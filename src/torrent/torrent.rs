@@ -1,25 +1,31 @@
-use std::time::Duration;
+use crate::torrent::bencode_torrent::TorrentFileField;
 use anyhow::{Context, Result};
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
+use std::time::Duration;
 use url::Url;
 use url::form_urlencoded::byte_serialize;
+
+pub enum TorrentData {
+    SingleFile { length: usize },
+    MultipleFiles(Vec<TorrentFileField>),
+}
 
 pub struct TorrentFile {
     pub announce: String,
     pub info_hash: [u8; 20],
     pub pieces_hash: Vec<[u8; 20]>,
     pub pieces_length: usize,
-    pub length: usize,
+    // pub length: usize,
     pub name: String,
+    pub data: TorrentData,
 }
 
 #[derive(Serialize, Deserialize, Debug)]
-struct BencodePeerResponse {
+pub struct BencodePeerResponse {
     interval: usize,
     peers: String,
 }
-
 
 impl TorrentFile {
     fn build_tracker_url(&self, peer_id: &[u8; 20], port: u16) -> Result<String> {
@@ -32,22 +38,25 @@ impl TorrentFile {
             .append_pair("uploaded", "0")
             .append_pair("downloaded", "0")
             .append_pair("compact", "1")
-            .append_pair("left", &self.length.to_string());
+            .append_pair(
+                "left",
+                &match &self.data {
+                    TorrentData::SingleFile { length } => length.to_string(),
+                    TorrentData::MultipleFiles(files) => {
+                        files.iter().fold(0, |curr, next| curr + next.length).to_string()
+                    }
+                },
+            );
 
-        let query = format!(
-            "{}&info_hash={}&peer_id={}",
-            url.query().unwrap_or_default(),
-            info_hash,
-            peer_id
-        );
+        let query = format!("{}&info_hash={}&peer_id={}", url.query().unwrap_or_default(), info_hash, peer_id);
 
         url.set_query(Some(query.as_str()));
 
         Ok(url.to_string())
     }
-    async fn request_peers(&self, peer_id: &[u8; 20], port: u16) -> Result<BencodePeerResponse> {
+    pub async fn request_peers(&self, peer_id: &[u8; 20], port: u16) -> Result<BencodePeerResponse> {
         let url = self.build_tracker_url(peer_id, port)?;
-        let client = Client::builder().timeout(Duration::from_secs(10)).build()?;
+        let client = Client::builder().timeout(Duration::from_secs(60)).build()?;
 
         let body = client.get(url).send().await?.bytes().await?;
         let peer_res: BencodePeerResponse = serde_bencode::from_bytes(body.as_ref())?;
