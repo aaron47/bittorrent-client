@@ -120,6 +120,8 @@ impl<A> Client<A> {
         // ensure the server responded with the same transaction id we created
         Self::check_transaction_id(transaction_id, response_packet.transaction_id)?;
 
+        debug!("recv buf len :{}", recv_buf.len());
+        
         // ensure no left over bytes from the udp packet
         if !recv_buf.is_empty() {
             bail!("leftover bytes from udp datagram");

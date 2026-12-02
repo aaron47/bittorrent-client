@@ -1,5 +1,12 @@
 use anyhow::{Context, Result, bail};
-use bittorrent_client::{protocol::bep15::client::Client, torrent::open};
+use bittorrent_client::{
+    protocol::bep15::{
+        client::Client,
+        event::Event,
+        request::{Announce, Connect},
+    },
+    torrent::open,
+};
 use log::debug;
 use std::{fs::File, net::Ipv4Addr};
 use url::Url;
@@ -16,6 +23,8 @@ async fn main() -> Result<()> {
     println!("Piece length: {} bytes", torrent.info.piece_length);
     println!("Number of pieces: {}", torrent.info.pieces.len() / 20);
 
+    let torrent = torrent.to_torrent_file()?;
+
     // let peer_id: [u8; 20] = rand::random();
     // let port: u16 = 6666;
     // let peers = torrent
@@ -27,8 +36,8 @@ async fn main() -> Result<()> {
 
     let mut selected_client = None;
 
-    for announce in torrent.announce_list.iter().flatten() {
-        let url = Url::parse(announce)?;
+    for announce in torrent.announce_list.iter().skip(2) {
+        let url = Url::parse(&announce)?;
 
         if url.scheme() != "udp" {
             continue;
@@ -45,9 +54,25 @@ async fn main() -> Result<()> {
         };
     }
 
-    let Some(client) = selected_client else {
+    let Some(mut client) = selected_client else {
         bail!("no tracker has been selected");
     };
+
+    let response = client
+        .request(&Announce {
+            info_hash: torrent.info_hash,
+            peer_id: rand::random(),
+            downloaded: 0,
+            left: 1,
+            uploaded: 0,
+            event: Event::None,
+            ip_address: 0,
+            key: rand::random(),
+            num_want: -1,
+            port: 6767,
+        })
+        .await?;
+    debug!("Response from tracker :D {response:?}");
 
     println!("selected client: {client:?}");
 

@@ -40,8 +40,8 @@ impl Decode for Connect {
 
 impl Response for Connect {}
 
+#[derive(Debug)]
 pub struct Announce<A: Ip> {
-    pub transaction_id: u32,
     pub interval: u32,
     pub leechers: u32,
     pub seeders: u32,
@@ -50,7 +50,6 @@ pub struct Announce<A: Ip> {
 
 impl<A: Ip> Decode for Announce<A> {
     fn from_bytes(bytes: &mut impl Buf) -> Result<Self> {
-        let transaction_id = bytes.try_get_u32()?;
         let interval = bytes.try_get_u32()?;
         let leechers = bytes.try_get_u32()?;
         let seeders = bytes.try_get_u32()?;
@@ -61,22 +60,18 @@ impl<A: Ip> Decode for Announce<A> {
             bail!("corrupted response");
         }
 
-        let addresses = bytes
-            .chunk()
-            .chunks(addresses_size)
-            .map(|addr| {
-                let ip = &addr[..size_of::<A>()];
-                let port = &addr[size_of::<A>()..];
+        let num_addresses = bytes.remaining() / addresses_size;
 
-                let ip = A::from_bytes(ip)?;
-                let port = u16::from_be_bytes(*port.as_array().unwrap());
+        let addresses = (0..num_addresses)
+            .map(|_| {
+                let ip = A::from_bytes(bytes)?;
+                let port = bytes.try_get_u16()?;
 
                 Ok((ip, port))
             })
             .collect::<Result<_>>()?;
 
         Ok(Self {
-            transaction_id,
             interval,
             leechers,
             seeders,

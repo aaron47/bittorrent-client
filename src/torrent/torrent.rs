@@ -1,5 +1,5 @@
 use crate::torrent::bencode_torrent::TorrentFileField;
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
@@ -13,6 +13,7 @@ pub enum TorrentData {
 
 pub struct TorrentFile {
     pub announce: String,
+    pub announce_list: Vec<String>,
     pub info_hash: [u8; 20],
     pub pieces_hash: Vec<[u8; 20]>,
     pub pieces_length: usize,
@@ -80,7 +81,7 @@ impl TorrentFile {
             "udp" => {
                 todo!()
             }
-            _ => bail!(":D")
+            _ => bail!(":D"),
         }
     }
 }

@@ -1,5 +1,7 @@
 use std::marker::PhantomData;
 
+use crate::protocol::bep15::event::Event;
+
 use super::action::Action;
 use super::ip::Ip;
 use super::response;
@@ -67,7 +69,7 @@ pub struct Announce {
     pub downloaded: u64,
     pub left: u64,
     pub uploaded: u64,
-    pub event: u32,
+    pub event: Event,
     pub ip_address: u32,
     pub key: u32,
     pub num_want: i32,
@@ -93,7 +95,7 @@ impl Encode for Announce {
         bytes.put_u64(*downloaded);
         bytes.put_u64(*left);
         bytes.put_u64(*uploaded);
-        bytes.put_u32(*event);
+        bytes.put_u32(*event as u32);
         bytes.put_u32(*ip_address);
         bytes.put_u32(*key);
         bytes.put_i32(*num_want);

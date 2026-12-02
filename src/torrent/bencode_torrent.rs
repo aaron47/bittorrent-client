@@ -17,7 +17,7 @@ pub struct BencodeInfo {
     pub files: Option<Vec<TorrentFileField>>,
 }
 
-#[derive(Serialize, Deserialize, Debug)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct TorrentFileField {
     pub length: usize,
     pub path: Vec<Bytes>,
@@ -65,26 +65,27 @@ pub struct BencodeTorrent {
 }
 
 impl BencodeTorrent {
-    pub fn into_torrent_file(self) -> Result<TorrentFile> {
+    pub fn to_torrent_file(&self) -> Result<TorrentFile> {
         let info_hash = self.info.hash()?;
         println!("INFO HASH: {info_hash:?}");
         let pieces_hash = self.info.split_pieces_hash()?;
 
         let data = if let Some(length) = self.info.length {
             TorrentData::SingleFile { length }
-        } else if let Some(files) = self.info.files {
+        } else if let Some(files) = self.info.files.clone() {
             TorrentData::MultipleFiles(files)
         } else {
             bail!("idk what type of torrent this is :D");
         };
 
         Ok(TorrentFile {
-            announce: self.announce,
+            announce: self.announce.clone(),
+            announce_list: self.announce_list.iter().flatten().cloned().collect(),
             info_hash,
             pieces_hash,
             pieces_length: self.info.piece_length,
             data,
-            name: self.info.name,
+            name: self.info.name.clone(),
         })
     }
 }
