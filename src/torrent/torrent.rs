@@ -1,5 +1,5 @@
 use crate::torrent::bencode_torrent::TorrentFileField;
-use anyhow::{Context, Result};
+use anyhow::{bail, Context, Result};
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
@@ -42,9 +42,10 @@ impl TorrentFile {
                 "left",
                 &match &self.data {
                     TorrentData::SingleFile { length } => length.to_string(),
-                    TorrentData::MultipleFiles(files) => {
-                        files.iter().fold(0, |curr, next| curr + next.length).to_string()
-                    }
+                    TorrentData::MultipleFiles(files) => files
+                        .iter()
+                        .fold(0, |curr, next| curr + next.length)
+                        .to_string(),
                 },
             );
 
@@ -62,5 +63,24 @@ impl TorrentFile {
         let peer_res: BencodePeerResponse = serde_bencode::from_bytes(body.as_ref())?;
 
         Ok(peer_res)
+    }
+
+    pub async fn request_peers2(&self, peer_id: &[u8; 20], port: u16) -> Result<BencodePeerResponse> {
+        let url = Url::parse(&self.announce)?;
+        match url.scheme() {
+            "http" => {
+                let url = self.build_tracker_url(peer_id, port)?;
+                let client = Client::builder().timeout(Duration::from_secs(60)).build()?;
+
+                let body = client.get(url).send().await?.bytes().await?;
+                let peer_res: BencodePeerResponse = serde_bencode::from_bytes(body.as_ref())?;
+
+                Ok(peer_res)
+            }
+            "udp" => {
+                todo!()
+            }
+            _ => bail!(":D")
+        }
     }
 }

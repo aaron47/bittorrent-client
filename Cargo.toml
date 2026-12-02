@@ -16,3 +16,4 @@ url = "2.5.9"
 log = "0.4.35"
 bytes = { version = "1.12.2", features = ["serde"] }
 rand = "0.10.4"
+pretty_env_logger = "0.6.0"

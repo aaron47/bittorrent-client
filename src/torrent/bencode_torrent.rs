@@ -1,11 +1,11 @@
 use crate::torrent::TorrentFile;
 use crate::torrent::torrent::TorrentData;
 use anyhow::{Context, Result, bail};
+use bytes::Bytes;
 use serde::{Deserialize, Serialize};
 use sha1::{Digest, Sha1};
 use std::fs::File;
 use std::io::Read;
-use bytes::Bytes;
 
 #[derive(Serialize, Deserialize, Debug)]
 pub struct BencodeInfo {
@@ -60,6 +60,8 @@ impl BencodeInfo {
 pub struct BencodeTorrent {
     pub info: BencodeInfo,
     pub announce: String,
+    #[serde(rename = "announce-list")]
+    pub announce_list: Vec<Vec<String>>,
 }
 
 impl BencodeTorrent {
@@ -93,6 +95,7 @@ pub fn open(r: &mut File) -> Result<BencodeTorrent> {
         .context("failed to read torrent stream")?;
 
     let bto: BencodeTorrent = serde_bencode::from_bytes(&buf).context("failed to parse torrent")?;
+    // println!("el torrento: {bto:?}");
 
     Ok(bto)
 }

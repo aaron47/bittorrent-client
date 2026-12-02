@@ -1,6 +1,5 @@
 use anyhow::{Result, bail};
 use bytes::{Buf, BufMut, Bytes, BytesMut};
-use serde::{Deserialize, Serialize};
 
 pub enum Message {
     KeepAlive,
